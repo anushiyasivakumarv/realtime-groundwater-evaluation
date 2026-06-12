@@ -1,0 +1,4 @@
+# This directory stores trained ML models
+# Models are saved here for persistence and reuse
+
+.gitkeep

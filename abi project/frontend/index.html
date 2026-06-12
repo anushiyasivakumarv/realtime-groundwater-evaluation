@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Groundwater Monitoring Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Leaflet.js for maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-water"></i>
+                    <h1>Groundwater Monitoring System</h1>
+                </div>
+                <div class="header-status" style="display: flex; gap: 1rem; align-items: center;">
+                    <div class="status-indicator" id="connectionStatus">
+                        <i class="fas fa-circle"></i>
+                        <span>Connecting...</span>
+                    </div>
+                    <div class="user-profile" style="display: flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.1); padding: 0.5rem 1rem; border-radius: 20px;">
+                        <i class="fas fa-user-circle"></i>
+                        <span id="userNameDisplay">User</span>
+                        <button onclick="logout()" style="background: none; border: none; color: #F44336; margin-left: 10px; cursor: pointer;" title="Logout">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main class="dashboard">
+        <div class="container">
+            
+            <!-- Location Selector -->
+            <section class="section location-selector">
+                <h2><i class="fas fa-map-marker-alt"></i> Select Location</h2>
+                <div class="filters-container">
+                    <select id="stateSelect" class="form-select">
+                        <option value="">Loading States...</option>
+                    </select>
+                    <select id="districtSelect" class="form-select" disabled>
+                        <option value="">Select District</option>
+                    </select>
+                    <select id="locationSelect" class="form-select" disabled>
+                        <option value="">Select Location</option>
+                    </select>
+                    <button id="findMeBtn" class="form-select" style="flex: 0 0 auto; width: auto; background: var(--primary-color); border: none; font-weight: 600;" title="Find nearest monitoring station">
+                        <i class="fas fa-location-crosshairs"></i> Nearby
+                    </button>
+                </div>
+            </section>
+
+            <!-- Key Metrics Cards -->
+            <section class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #2196F3;">
+                        <i class="fas fa-tint"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3>Current Level</h3>
+                        <div class="metric-value" id="currentLevel">--</div>
+                        <div class="metric-unit">meters</div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #4CAF50;">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3>Trend</h3>
+                        <div class="metric-value" id="trendValue">--</div>
+                        <div class="metric-unit" id="trendSlope">--</div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #FF9800;">
+                        <i class="fas fa-layer-group"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3>Zone Classification</h3>
+                        <div class="metric-value" id="zoneClassification">--</div>
+                        <div class="metric-unit" id="riskLevel">--</div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #F44336;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3>Active Alerts</h3>
+                        <div class="metric-value" id="alertCount">--</div>
+                        <div class="metric-unit">notifications</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Charts Section -->
+            <section class="charts-grid">
+                <!-- Historical Trend Chart -->
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <h2><i class="fas fa-chart-area"></i> Historical Water Levels (30 Days)</h2>
+                        <div class="chart-legend" id="historyLegend"></div>
+                    </div>
+                    <canvas id="historyChart"></canvas>
+                </div>
+
+                <!-- Forecast Chart -->
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <h2><i class="fas fa-crystal-ball"></i> 30-Day Forecast</h2>
+                        <select id="modelSelect" class="model-select">
+                            <option value="arima">ARIMA Model</option>
+                            <option value="lstm">LSTM Model</option>
+                            <option value="ensemble">Ensemble</option>
+                        </select>
+                    </div>
+                    <canvas id="forecastChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Map and Alerts Section -->
+            <section class="info-grid">
+                <!-- Map -->
+                <div class="map-container">
+                    <div class="section-header">
+                        <h2><i class="fas fa-map"></i> Location Map</h2>
+                    </div>
+                    <div id="map"></div>
+                </div>
+
+                <!-- Alerts Panel -->
+                <div class="alerts-container">
+                    <div class="section-header">
+                        <h2><i class="fas fa-bell"></i> Recent Alerts</h2>
+                        <button class="btn-refresh" onclick="refreshAlerts()">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <div id="alertsList" class="alerts-list">
+                        <div class="no-data">No alerts to display</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Real-Time Feed -->
+            <section class="section">
+                <div class="section-header">
+                    <h2><i class="fas fa-broadcast-tower"></i> Real-Time Data Feed</h2>
+                    <span class="live-indicator">
+                        <span class="pulse"></span> LIVE
+                    </span>
+                </div>
+                <div id="realtimeFeed" class="realtime-feed">
+                    <div class="feed-item">Waiting for real-time data...</div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 Groundwater Monitoring System | Real-Time DWLR Data Analysis Platform</p>
+        </div>
+    </footer>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <p>Loading data...</p>
+    </div>
+
+    <!-- Main Script -->
+    <!-- Toast Notification Container -->
+    <div id="toast-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px;"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
